@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SheetHours for Toggl Track</title>
+<meta name="description" content="Sync Toggl Track time entries, projects, clients and billable amounts into Google Sheets automatically. No CSV exports. Join the waitlist.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday work tool, calm and exact
+   IDEA a printed timesheet: ruled grid, column letters, totals row
+   PICTURE a live-looking spreadsheet of Toggl hours filling row by row, with a totals row
+   COLOUR white ground, ink, ledger green fields, one coral accent for billable money
+   TYPE Schibsted Grotesk 800 display + Schibsted Grotesk text
+   LAYOUT laptop: title + form across the top, sheet full width beneath; phone: title, sheet, form */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c1410);--ink:light-dark(#13201a,#e8f0ec);--mut:light-dark(#4a5a52,#a9bab1);--grn:light-dark(#0e6b3f,#2fbf77);--grn2:light-dark(#e6f3ec,#13261c);--rule:light-dark(#d6e2db,#24372c);--cor:light-dark(#d9442e,#ff7a63);--card:light-dark(#ffffff,#111c16)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+a{color:var(--grn)}
+.wrap{max-width:1180px;margin:0 auto}
+.band{padding-block:clamp(28px,4vw,64px);padding-inline:max(5vw,16px)}
+nav{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:center;padding:16px max(5vw,16px);border-bottom:1px solid var(--rule)}
+.logo{font-weight:800;font-size:20px;color:var(--ink);text-decoration:none;display:flex;gap:8px;align-items:center}
+.logo i{display:inline-grid;grid-template-columns:repeat(3,6px);gap:2px}
+.logo i b{width:6px;height:6px;background:var(--grn)}
+.logo i b:nth-child(5){background:var(--cor)}
+nav .links{display:flex;flex-wrap:wrap;gap:6px 20px;margin-left:auto}
+nav .links a{color:var(--mut);text-decoration:none}
+nav .links a:hover{color:var(--ink)}
+.hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:end}
+h1{font-size:clamp(34px,5vw,52px);line-height:1.05;letter-spacing:-.02em;margin:0 0 16px;text-wrap:balance;font-weight:800}
+.lead{font-size:18px;color:var(--mut);max-width:60ch;margin:0}
+form{background:var(--grn2);border:1px solid var(--rule);padding:20px;display:grid;gap:12px}
+label{font-weight:600;font-size:15px}
+input[type=email],select{width:100%;font:inherit;font-size:16px;padding:11px 12px;border:1px solid var(--rule);background:var(--card);color:var(--ink);border-radius:4px;min-height:44px}
+input:focus-visible,select:focus-visible,button:focus-visible,.pay label:focus-within{outline:3px solid color-mix(in srgb,var(--grn) 45%,transparent);outline-offset:2px}
+.pay{display:flex;flex-wrap:wrap;gap:8px}
+.pain{list-style:none;padding:0;margin:18px 0 0;display:flex;flex-wrap:wrap;gap:8px}
+.pain li{background:var(--grn2);border:1px solid var(--rule);padding:6px 10px;font-size:14px;color:var(--mut)}
+.pain s{text-decoration-color:var(--cor);text-decoration-thickness:2px}
+.replay{min-height:36px;font-size:14px;padding:0 14px;background:var(--ink);color:var(--bg)}
+.row.hide{opacity:0}
+.row.flash td{background:color-mix(in srgb,var(--grn) 14%,var(--card));transition:background .8s}
+.pay label{font-weight:400;display:flex;gap:6px;align-items:center;border:1px solid var(--rule);background:var(--card);padding:8px 12px;border-radius:4px;min-height:44px;cursor:pointer}
+button{font:inherit;font-weight:800;font-size:17px;background:var(--grn);color:#fff;border:0;border-radius:4px;min-height:48px;cursor:pointer}
+button:hover{background:color-mix(in srgb,var(--grn) 85%,#000)}
+.small{font-size:14px;color:var(--mut);margin:0}
+.ok{display:none;background:var(--card);border:1px solid var(--grn);padding:16px}
+.ok.show{display:block}
+.err{color:var(--cor);font-size:14px;margin:0;min-height:1em}
+/* sheet picture */
+.sheet{border:1px solid var(--rule);background:var(--card);margin-top:clamp(24px,4vw,40px);box-shadow:0 1px 0 var(--rule)}
+.bar{display:flex;gap:12px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--rule);font-size:14px;color:var(--mut);flex-wrap:wrap}
+.bar strong{color:var(--ink)}
+.sync{margin-left:auto;display:flex;gap:6px;align-items:center;color:var(--grn);font-weight:600}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--grn)}
+@media (prefers-reduced-motion:no-preference){.dot{animation:p 1.6s ease-in-out infinite}.row{animation:in .5s ease both;animation-delay:calc(var(--i)*90ms)}}
+@keyframes p{50%{opacity:.25}}
+@keyframes in{from{opacity:0;transform:translateY(4px)}}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px;min-width:640px}
+th,td{border-right:1px solid var(--rule);border-bottom:1px solid var(--rule);padding:7px 10px;text-align:left;white-space:nowrap}
+thead th{background:var(--grn2);color:var(--mut);font-weight:600;font-size:13px;text-align:center}
+tbody th{background:var(--grn2);color:var(--mut);font-weight:400;font-size:13px;width:36px;text-align:center}
+tr.hdr td{font-weight:800;background:var(--grn);color:#fff;border-color:color-mix(in srgb,var(--grn) 70%,#fff)}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+td.bill{color:var(--cor);font-weight:600}
+tr.tot td{font-weight:800;border-top:2px solid var(--ink)}
+.tag{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.note{font-size:13px;color:var(--mut);padding:8px 14px;margin:0}
+h2{font-size:clamp(26px,3.2vw,34px);line-height:1.1;letter-spacing:-.02em;margin:0 0 20px;font-weight:800;text-wrap:balance}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;counter-reset:s}
+.step{border-top:3px solid var(--grn);padding-top:14px}
+.step h3{margin:0 0 6px;font-size:19px}
+.step p{margin:0;color:var(--mut)}
+.step svg{width:100%;height:84px;display:block;margin-bottom:12px}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,56px)}
+ul.check{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+ul.check li{padding-left:28px;position:relative}
+ul.check li::before{content:"";position:absolute;left:0;top:.45em;width:14px;height:8px;border-left:3px solid var(--grn);border-bottom:3px solid var(--grn);transform:rotate(-45deg)}
+.alt{background:var(--grn2)}
+.plans{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;max-width:820px}
+.plan{background:var(--card);border:1px solid var(--rule);padding:22px}
+.plan.pro{border:2px solid var(--grn)}
+.price{font-size:40px;font-weight:800;letter-spacing:-.02em;white-space:nowrap}
+.price small{font-size:16px;color:var(--mut);font-weight:400}
+.plan ul{margin:12px 0 0;padding-left:20px}
+details{border-bottom:1px solid var(--rule);padding:14px 0}
+summary{font-weight:600;cursor:pointer;font-size:17px}
+details p{margin:8px 0 0;color:var(--mut);max-width:70ch}
+.cta{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:center;justify-content:space-between}
+.cta a.btn{display:inline-grid;place-items:center;background:var(--grn);color:#fff;text-decoration:none;font-weight:800;padding:0 24px;min-height:48px;border-radius:4px}
+footer{border-top:1px solid var(--rule);font-size:14px;color:var(--mut)}
+footer p{margin:0 0 6px}
+@media (max-width:860px){.hero{grid-template-columns:minmax(0,1fr)}.steps{grid-template-columns:minmax(0,1fr)}.cols,.plans{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:600px){nav .links{display:none}.hero form{order:3}.lead{font-size:17px}}
+</style>
+</head>
+<body>
+<nav>
+  <a class="logo" href="#top" aria-label="SheetHours home"><i aria-hidden="true"><b></b><b></b><b></b><b></b><b></b><b></b></i>SheetHours</a>
+  <div class="links"><a href="#how">How it works</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a><a href="#join">Join waitlist</a></div>
+</nav>
+
+<main id="top">
+<section class="band"><div class="wrap">
+  <div class="hero">
+    <div>
+      <h1>Stop exporting Toggl CSVs at month end</h1>
+      <p class="lead">SheetHours is a Google Sheets add-on that copies your Toggl Track hours, clients, projects and billable amounts into your sheet and keeps them in sync. Your invoice and payroll formulas just work, every morning.</p>
+      <ol class="pain"><li><s>Export CSV from Toggl</s></li><li><s>Delete the columns you do not need</s></li><li><s>Paste into the invoice sheet</s></li><li><s>Redo it when someone edits an entry</s></li></ol>
+    </div>
+    <form id="join" novalidate>
+      <div>
+        <label for="email">Work email</label>
+        <input type="email" id="email" name="email" autocomplete="email" required placeholder="name@agency.com">
+      </div>
+      <div>
+        <label for="use">What would you use it for?</label>
+        <select id="use" name="use">
+          <option>Client invoices</option>
+          <option>Contractor or team payroll</option>
+          <option>Project budget tracking</option>
+          <option>Reports for my manager or clients</option>
+          <option>Something else</option>
+        </select>
+      </div>
+      <fieldset style="border:0;padding:0;margin:0;display:grid;gap:8px">
+        <legend style="font-weight:600;font-size:15px;padding:0;margin-bottom:8px">Would you pay $9/month for daily auto-sync?</legend>
+        <div class="pay">
+          <label><input type="radio" name="pay" value="yes" id="pay-yes"> Yes</label>
+          <label><input type="radio" name="pay" value="maybe" id="pay-maybe" checked> Maybe</label>
+          <label><input type="radio" name="pay" value="no" id="pay-no"> No, free only</label>
+        </div>
+      </fieldset>
+      <button type="submit" id="submit">Join the waitlist</button>
+      <p class="err" id="err" role="alert"></p>
+      <p class="small">Free early access during the beta. One email when it is ready, no spam.</p>
+      <div class="ok" id="ok" role="status"><strong>You are on the list.</strong><br>We will email you when the beta opens.</div>
+    </form>
+  </div>
+
+  <div class="sheet" aria-label="Example: Toggl Track hours synced into a Google Sheet">
+    <div class="bar"><strong>Agency hours — November</strong><span>Workspace: Studio North</span><span class="sync" id="syncLbl"><span class="dot"></span><span id="syncTxt">Synced today 07:00</span></span><button type="button" class="replay" id="replay">Run sync</button></div>
+    <div class="scroll"><table>
+      <thead><tr><th></th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th><th>F</th><th>G</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+    <p class="note">Sample data. Columns are configurable.</p>
+  </div>
+</div></section>
+
+<section class="band alt" id="how"><div class="wrap">
+  <h2>Three steps, then it runs on its own</h2>
+  <div class="steps">
+    <div class="step">
+      <svg viewBox="0 0 240 84" preserveAspectRatio="xMinYMid meet" aria-hidden="true"><rect x="2" y="18" width="150" height="48" rx="4" fill="var(--card)" stroke="var(--rule)"/><text x="16" y="48" font-size="15" fill="var(--mut)">API token ••••••</text><rect x="162" y="18" width="70" height="48" rx="4" fill="var(--grn)"/><text x="181" y="48" font-size="15" font-weight="800" fill="#fff">Save</text></svg>
+      <h3>Connect Toggl Track</h3>
+      <p>Paste your Toggl API token in the sidebar. It is stored in your own Google account, not on our servers.</p>
+    </div>
+    <div class="step">
+      <svg viewBox="0 0 240 84" preserveAspectRatio="xMinYMid meet" aria-hidden="true"><g fill="var(--card)" stroke="var(--rule)"><rect x="2" y="8" width="230" height="20" rx="3"/><rect x="2" y="34" width="230" height="20" rx="3"/><rect x="2" y="60" width="230" height="20" rx="3"/></g><g fill="var(--grn)"><rect x="8" y="13" width="10" height="10" rx="2"/><rect x="8" y="39" width="10" height="10" rx="2"/></g><g font-size="12" fill="var(--ink)"><text x="26" y="22">Time entries</text><text x="26" y="48">Summary by client</text><text x="26" y="74" fill="var(--mut)">Weekly totals per person</text></g></svg>
+      <h3>Choose what lands in the sheet</h3>
+      <p>Detailed entries, totals by client or project, or weekly hours per person. Filter by client, project, tag or billable.</p>
+    </div>
+    <div class="step">
+      <svg viewBox="0 0 240 84" preserveAspectRatio="xMinYMid meet" aria-hidden="true"><circle cx="42" cy="42" r="34" fill="var(--card)" stroke="var(--rule)" stroke-width="2"/><path d="M42 42V18M42 42l16 10" stroke="var(--grn)" stroke-width="4" stroke-linecap="round"/><text x="92" y="36" font-size="15" font-weight="800" fill="var(--ink)">Every day 07:00</text><text x="92" y="58" font-size="13" fill="var(--mut)">or every hour, or by hand</text></svg>
+      <h3>Set the refresh</h3>
+      <p>Daily or hourly. Your formulas, charts and invoice templates read from the synced tab and stay current.</p>
+    </div>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap cols">
+  <div>
+    <h2>What arrives in your sheet</h2>
+    <ul class="check">
+      <li>Date, start and stop, duration in hours</li>
+      <li>Description, project, client, task and tags</li>
+      <li>Team member and billable flag</li>
+      <li>Hourly rate and billable amount, in the workspace currency</li>
+      <li>Optional summary tabs: by client, by project, by person per week</li>
+    </ul>
+  </div>
+  <div>
+    <h2>Built for people who bill by the hour</h2>
+    <ul class="check">
+      <li>Agencies building monthly client invoices from tracked time</li>
+      <li>Freelancers who keep their own invoice template in Sheets</li>
+      <li>Teams paying contractors from a payroll sheet</li>
+      <li>Project leads watching budget burn against estimates</li>
+    </ul>
+  </div>
+</div></section>
+
+<section class="band alt" id="pricing"><div class="wrap">
+  <h2>Planned pricing</h2>
+  <div class="plans">
+    <div class="plan">
+      <div class="price">$0</div>
+      <ul><li>One workspace</li><li>Last 30 days of entries</li><li>Refresh by hand</li></ul>
+    </div>
+    <div class="plan pro">
+      <div class="price">$9 <small>per month</small></div>
+      <ul><li>Daily or hourly auto-refresh</li><li>Full history</li><li>Several workspaces</li><li>Summary tabs and filters</li></ul>
+    </div>
+  </div>
+  <p class="small" style="margin-top:14px">Beta users get early access free. Prices may change before launch.</p>
+</div></section>
+
+<section class="band" id="faq"><div class="wrap" style="max-width:820px">
+  <h2>Questions</h2>
+  <details><summary>Is this made by Toggl?</summary><p>No. SheetHours is an independent Google Sheets add-on that uses the public Toggl Track API. It is not affiliated with or endorsed by Toggl.</p></details>
+  <details><summary>Where does my data go?</summary><p>The add-on runs in Google Apps Script inside your Google account. Your token and your time entries go from Toggl straight into your sheet.</p></details>
+  <details><summary>Why not Zapier or a CSV export?</summary><p>Zapier adds a row per new entry but does not fix edited or deleted entries, and CSV exports are manual. SheetHours rewrites the date range on each refresh, so the sheet matches Toggl.</p></details>
+  <details><summary>When will it be ready?</summary><p>We are building the beta now. Waitlist members get access first and help decide what ships.</p></details>
+</div></section>
+
+<section class="band alt"><div class="wrap cta">
+  <h2 style="margin:0">Your hours, already in the sheet</h2>
+  <a class="btn" href="#join">Join the waitlist</a>
+</div></section>
+</main>
+
+<footer class="band"><div class="wrap">
+  <p>SheetHours is not affiliated with Toggl OÜ or Google LLC. Toggl and Toggl Track are trademarks of Toggl OÜ. Google Sheets™ is a trademark of Google LLC.</p>
+  
+</div></footer>
+
+<script>
+{
+  // Waitlist answers go to a Google Form owned by the site owner.
+  const WAITLIST_ENDPOINT = "https://docs.google.com/forms/d/e/1FAIpQLSf5sc12EytMbV31dLI-Oqu7Va7DMwgSEsc1ykMyOTn-SZK9aA/formResponse";
+  const F = { email: "entry.503297700", use: "entry.1005080733", pay: "entry.591370303", ref: "entry.1173327252" };
+
+  const data = [
+    ["Nov 3","Homepage redesign","Brightline Co.","Lena","4.50","120","540.00","#0e6b3f"],
+    ["Nov 3","Onboarding emails","Pine & Oak","Marco","2.25","95","213.75","#d9442e"],
+    ["Nov 4","Sprint planning","Internal","Lena","1.00","0","0.00","#7a8a82"],
+    ["Nov 4","App store screenshots","Brightline Co.","Sam","3.75","110","412.50","#0e6b3f"],
+    ["Nov 5","Checkout bug fixes","Fieldnote","Marco","5.00","95","475.00","#2b6cb0"],
+    ["Nov 5","Brand workshop","Pine & Oak","Sam","2.50","110","275.00","#d9442e"]
+  ];
+  const rows = document.getElementById("rows");
+  const render = (n) => {
+    let html = '<tr class="hdr"><th>1</th><td>Date</td><td>Description</td><td>Client</td><td>Member</td><td>Hours</td><td>Rate $</td><td>Billable $</td></tr>';
+    html += data.map((r,i) => `<tr class="row${i<n?' flash':' hide'}"><th>${i+2}</th><td>${r[0]}</td><td><span class="tag" style="background:${r[7]}"></span>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td class="n">${r[4]}</td><td class="n">${r[5]}</td><td class="n bill">${r[6]}</td></tr>`).join("");
+    const shown = data.slice(0,n);
+    const hrs = shown.reduce((s,r)=>s+parseFloat(r[4]),0);
+    const amt = shown.reduce((s,r)=>s+parseFloat(r[6]),0);
+    html += `<tr class="tot"><th>${data.length+2}</th><td>Total</td><td></td><td></td><td></td><td class="n">${hrs.toFixed(2)}</td><td></td><td class="n bill">${amt.toLocaleString("en-US",{minimumFractionDigits:2})}</td></tr>`;
+    rows.innerHTML = html;
+  };
+  const txt = document.getElementById("syncTxt");
+  const reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let timer = null;
+  const play = () => {
+    clearInterval(timer);
+    if (reduce) { render(data.length); txt.textContent = "Synced just now"; return; }
+    let n = 0; render(0); txt.textContent = "Syncing from Toggl Track…";
+    timer = setInterval(() => { n++; render(n); if (n >= data.length) { clearInterval(timer); txt.textContent = "Synced just now"; } }, 420);
+  };
+  document.getElementById("replay").addEventListener("click", play);
+  render(data.length);
+  setTimeout(play, 700);
+
+  const form = document.getElementById("join");
+  const err = document.getElementById("err");
+  const ok = document.getElementById("ok");
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    err.textContent = "";
+    const email = document.getElementById("email").value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { err.textContent = "Please enter a valid email."; return; }
+    const payload = {
+      email,
+      use: document.getElementById("use").value,
+      pay: (form.querySelector('input[name="pay"]:checked') || {}).value || "",
+      ref: new URLSearchParams(location.search).get("ref") || document.referrer || "direct"
+    };
+    const btn = document.getElementById("submit");
+    btn.disabled = true; btn.textContent = "Saving…";
+    try {
+      if (WAITLIST_ENDPOINT) {
+        const body = new URLSearchParams();
+        for (const k of Object.keys(F)) body.append(F[k], payload[k]);
+        await fetch(WAITLIST_ENDPOINT, { method: "POST", mode: "no-cors", body });
+      }
+      ok.classList.add("show");
+      btn.style.display = "none";
+    } catch (x) {
+      err.textContent = "Could not save. Please try again.";
+      btn.disabled = false; btn.textContent = "Join the waitlist";
+    }
+  });
+}
+</script>
+</body>
+</html>
